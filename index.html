@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOMELOOP 2030 - Operations Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --panel: #ffffff;
+            --line: #d9e1ec;
+            --text: #152033;
+            --muted: #64748b;
+            --primary: #0f766e;
+            --primary-soft: #ccfbf1;
+            --blue: #2563eb;
+            --red: #dc2626;
+            --orange: #ea580c;
+            --green: #16a34a;
+            --slate: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Noto Sans Thai", "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        .app-shell {
+            display: grid;
+            grid-template-columns: 286px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            border-right: 1px solid var(--line);
+            background: #fff;
+        }
+
+        .brand-block {
+            padding: 24px;
+            background: #0f172a;
+            color: #fff;
+        }
+
+        .brand-mark {
+            display: inline-flex;
+            width: 40px;
+            height: 40px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: #14b8a6;
+            color: #042f2e;
+            font-weight: 900;
+        }
+
+        .main {
+            min-width: 0;
+        }
+
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            border-bottom: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+        }
+
+        .tab-strip {
+            display: flex;
+            gap: 4px;
+            overflow-x: auto;
+            padding: 0 32px;
+        }
+
+        .main-tab {
+            display: inline-flex;
+            min-height: 48px;
+            align-items: center;
+            gap: 8px;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-weight: 700;
+            padding: 10px 14px;
+            white-space: nowrap;
+        }
+
+        .main-tab:hover {
+            color: var(--text);
+            background: #f8fafc;
+        }
+
+        .main-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        .content {
+            padding: 28px 32px 40px;
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .section-title {
+            font-size: 18px;
+            line-height: 1.35;
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .metric-card {
+            min-height: 132px;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .metric-icon {
+            display: inline-flex;
+            width: 36px;
+            height: 36px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+        }
+
+        .metric-value {
+            font-size: 34px;
+            line-height: 1;
+            font-weight: 900;
+            letter-spacing: 0;
+        }
+
+        .filter-group {
+            padding: 20px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .district-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .district-button,
+        .status-button,
+        .action-button,
+        .map-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 38px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: #fff;
+            color: var(--slate);
+            cursor: pointer;
+            font-weight: 700;
+            transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .district-button {
+            justify-content: space-between;
+            width: 100%;
+            padding: 8px 10px;
+            text-align: left;
+        }
+
+        .district-button:hover,
+        .status-button:hover,
+        .action-button:hover,
+        .map-button:hover {
+            border-color: #94a3b8;
+            transform: translateY(-1px);
+        }
+
+        .district-button.active {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+            color: #134e4a;
+        }
+
+        .status-button {
+            width: 100%;
+            justify-content: flex-start;
+            padding: 8px 10px;
+        }
+
+        .status-button.active {
+            border-color: var(--primary);
+            background: #f0fdfa;
+            color: #134e4a;
+        }
+
+        .action-button {
+            padding: 9px 12px;
+        }
+
+        .action-primary {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .action-primary:hover {
+            border-color: #115e59;
+            background: #115e59;
+        }
+
+        .map-button {
+            min-height: 34px;
+            padding: 6px 10px;
+            background: #fff;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 24px;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .badge-critical {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .badge-urgent {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        .badge-normal {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .badge-completed {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-muted {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .list-card {
+            border: 1px solid var(--line);
+            border-left-width: 5px;
+            border-radius: 8px;
+            background: #fff;
+            padding: 16px;
+        }
+
+        .list-card.critical {
+            border-left-color: var(--red);
+        }
+
+        .list-card.urgent {
+            border-left-color: var(--orange);
+        }
+
+        .list-card.normal {
+            border-left-color: var(--blue);
+        }
+
+        .list-card.completed {
+            border-left-color: var(--green);
+        }
+
+        .empty-state {
+            display: grid;
+            min-height: 180px;
+            place-items: center;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            color: var(--muted);
+            text-align: center;
+            padding: 24px;
+        }
+
+        .risk-row {
+            display: grid;
+            grid-template-columns: 92px 1fr 46px;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .risk-bar {
+            height: 9px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+
+        .risk-fill {
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #14b8a6, #f59e0b, #dc2626);
+        }
+
+        #thailandMap {
+            width: 100%;
+            min-height: 540px;
+            height: calc(100vh - 245px);
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: #e2e8f0;
+        }
+
+        .leaflet-container {
+            font-family: inherit;
+        }
+
+        .marker-dot {
+            width: 18px;
+            height: 18px;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+        }
+
+        .map-fallback {
+            display: none;
+            min-height: 540px;
+            place-items: center;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            color: var(--slate);
+            text-align: center;
+            padding: 24px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+        }
+
+        .progress-track {
+            height: 9px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: inherit;
+            background: var(--primary);
+        }
+
+        @media (max-width: 1120px) {
+            .app-shell {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: static;
+                height: auto;
+                border-right: 0;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .sidebar-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                padding: 20px 16px 32px;
+            }
+
+            .topbar-inner {
+                padding: 16px;
+            }
+
+            .tab-strip {
+                padding: 0 12px;
+            }
+
+            .sidebar-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #thailandMap,
+            .map-fallback {
+                min-height: 420px;
+                height: 420px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand-block">
+                <div class="flex items-center gap-3">
+                    <div class="brand-mark">HL</div>
+                    <div>
+                        <h1 class="text-xl font-black leading-tight">HOMELOOP</h1>
+                        <p class="text-sm text-slate-300">Operations 2030</p>
+                    </div>
+                </div>
+                <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
+                    <div class="rounded-lg border border-slate-600 p-3">
+                        <p class="text-slate-300">พื้นที่ดูแล</p>
+                        <p class="mt-1 text-lg font-black">กทม.</p>
+                    </div>
+                    <div class="rounded-lg border border-slate-600 p-3">
+                        <p class="text-slate-300">ทีมพร้อม</p>
+                        <p class="mt-1 text-lg font-black">14 ทีม</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-grid">
+                <section class="filter-group">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-sm font-black text-slate-700">พื้นที่</h2>
+                        <span id="districtFilterLabel" class="text-xs font-bold text-slate-500">ทั้งหมด</span>
+                    </div>
+                    <div id="districtFilters" class="district-list"></div>
+                </section>
+
+                <section class="filter-group">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-sm font-black text-slate-700">สถานะ</h2>
+                        <button id="resetFiltersButton" class="text-xs font-black text-teal-700 hover:text-teal-900">รีเซ็ต</button>
+                    </div>
+                    <div id="statusFilters" class="grid gap-2"></div>
+                </section>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div class="topbar-inner flex flex-col gap-4 px-8 py-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <p class="text-sm font-black uppercase tracking-wide text-teal-700">Bangkok Response Dashboard</p>
+                        <h2 class="mt-1 text-2xl font-black text-slate-900">ระบบจัดการอาสาสมัครและแจ้งเตือน</h2>
+                        <p id="contextLine" class="mt-1 text-sm text-slate-500">ภาพรวมกรุงเทพมหานคร | อัปเดตล่าสุด 12 มิ.ย. 2026 20:30 น.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button class="action-button" data-action="sync">
+                            <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+                            อัปเดตข้อมูล
+                        </button>
+                        <button class="action-button action-primary" data-tab-jump="map">
+                            <i data-lucide="map" class="h-4 w-4"></i>
+                            เปิดแผนที่
+                        </button>
+                    </div>
+                </div>
+
+                <nav class="tab-strip" aria-label="Main dashboard tabs">
+                    <button class="main-tab active" data-tab="overview">
+                        <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
+                        ภาพรวม
+                    </button>
+                    <button class="main-tab" data-tab="map">
+                        <i data-lucide="map-pinned" class="h-4 w-4"></i>
+                        แผนที่ประเทศไทย
+                    </button>
+                    <button class="main-tab" data-tab="alerts">
+                        <i data-lucide="siren" class="h-4 w-4"></i>
+                        แจ้งเตือน
+                    </button>
+                    <button class="main-tab" data-tab="reports">
+                        <i data-lucide="clipboard-list" class="h-4 w-4"></i>
+                        รายงาน
+                    </button>
+                    <button class="main-tab" data-tab="cases">
+                        <i data-lucide="users-round" class="h-4 w-4"></i>
+                        เคส
+                    </button>
+                </nav>
+            </header>
+
+            <div class="content">
+                <section id="overview-panel" class="tab-panel active" data-panel="overview">
+                    <div id="metricGrid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
+
+                    <div class="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+                        <section class="panel p-5">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h3 class="section-title">พื้นที่เสี่ยงสูง</h3>
+                                    <p class="muted text-sm">จัดลำดับจากคะแนนความเสี่ยงและจำนวนเหตุที่ยังเปิดอยู่</p>
+                                </div>
+                                <span id="activeAreaCount" class="badge badge-muted">0 พื้นที่</span>
+                            </div>
+                            <div id="riskRanking" class="mt-5 grid gap-4"></div>
+                        </section>
+
+                        <section class="panel p-5">
+                            <div class="flex items-start justify-between gap-4">
+                                <div>
+                                    <h3 class="section-title">สัดส่วนสถานะ</h3>
+                                    <p class="muted text-sm">นับจากข้อมูลที่ผ่านตัวกรอง</p>
+                                </div>
+                                <span id="chartTotalLabel" class="badge badge-muted">0 รายการ</span>
+                            </div>
+                            <div class="mt-5 h-[280px]">
+                                <canvas id="statusChart" height="245"></canvas>
+                            </div>
+                        </section>
+                    </div>
+
+                    <div class="mt-6 grid gap-6 xl:grid-cols-[1fr_1fr]">
+                        <section class="panel p-5">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="section-title">งานด่วนวันนี้</h3>
+                                    <p class="muted text-sm">เคสที่ควรถูกส่งต่อก่อน</p>
+                                </div>
+                                <button class="action-button" data-tab-jump="alerts">
+                                    <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                                    ดูทั้งหมด
+                                </button>
+                            </div>
+                            <div id="urgentSnapshot" class="mt-4 grid gap-3"></div>
+                        </section>
+
+                        <section class="panel p-5">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="section-title">คำสั่งลัด</h3>
+                                    <p class="muted text-sm">สำหรับเจ้าหน้าที่ประจำเวร</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                                <button class="action-button action-primary" data-tab-jump="map">
+                                    <i data-lucide="route" class="h-4 w-4"></i>
+                                    วางแผนเส้นทาง
+                                </button>
+                                <button class="action-button" data-tab-jump="reports">
+                                    <i data-lucide="badge-check" class="h-4 w-4"></i>
+                                    ตรวจรายงานใหม่
+                                </button>
+                                <button class="action-button" data-tab-jump="cases">
+                                    <i data-lucide="file-check-2" class="h-4 w-4"></i>
+                                    ติดตามเคสเปิด
+                                </button>
+                                <button class="action-button" data-action="export">
+                                    <i data-lucide="download" class="h-4 w-4"></i>
+                                    ส่งออกสรุป
+                                </button>
+                            </div>
+                            <div id="systemNote" class="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm font-bold text-teal-900">
+                                พร้อมประสานทีมภาคสนามในพื้นที่ที่เลือก
+                            </div>
+                        </section>
+                    </div>
+                </section>
+
+                <section id="map-panel" class="tab-panel" data-panel="map">
+                    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+                        <section>
+                            <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h3 class="section-title">แผนที่ประเทศไทย</h3>
+                                    <p class="muted text-sm">หมุดบนแผนที่เป็นจุดประสานงานในกรุงเทพมหานคร</p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button class="map-button" data-map-view="thailand">
+                                        <i data-lucide="map" class="h-4 w-4"></i>
+                                        ประเทศไทย
+                                    </button>
+                                    <button class="map-button" data-map-view="bangkok">
+                                        <i data-lucide="locate-fixed" class="h-4 w-4"></i>
+                                        กรุงเทพฯ
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="thailandMap"></div>
+                            <div id="mapFallback" class="map-fallback">
+                                <div>
+                                    <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-200">
+                                        <i data-lucide="map-off" class="h-6 w-6"></i>
+                                    </div>
+                                    <p class="font-black">ไม่สามารถโหลดแผนที่ได้ในขณะนี้</p>
+                                    <p class="mt-1 text-sm text-slate-500">ข้อมูลพื้นที่ยังใช้งานได้จากรายการด้านขวา</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <aside class="grid gap-4">
+                            <section class="panel p-5">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3 id="selectedDistrictName" class="section-title">กรุงเทพมหานคร</h3>
+                                        <p id="selectedDistrictMeta" class="muted mt-1 text-sm">เลือกหมุดหรือพื้นที่เพื่อดูรายละเอียด</p>
+                                    </div>
+                                    <span id="selectedRiskBadge" class="badge badge-muted">ภาพรวม</span>
+                                </div>
+                                <div id="selectedDistrictStats" class="mt-5 grid gap-3"></div>
+                            </section>
+
+                            <section class="panel p-5">
+                                <h3 class="section-title">ระดับความเสี่ยง</h3>
+                                <div class="mt-4 grid gap-3">
+                                    <div class="legend-item">
+                                        <span class="legend-dot" style="background:#16a34a"></span>
+                                        ต่ำกว่า 45
+                                    </div>
+                                    <div class="legend-item">
+                                        <span class="legend-dot" style="background:#f59e0b"></span>
+                                        45-74
+                                    </div>
+                                    <div class="legend-item">
+                                        <span class="legend-dot" style="background:#dc2626"></span>
+                                        75 ขึ้นไป
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="panel p-5">
+                                <div class="flex items-center justify-between gap-3">
+                                    <h3 class="section-title">เหตุใกล้พื้นที่</h3>
+                                    <button class="action-button" data-tab-jump="alerts">
+                                        <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                                        เปิด
+                                    </button>
+                                </div>
+                                <div id="nearbyAlerts" class="mt-4 grid gap-3"></div>
+                            </section>
+                        </aside>
+                    </div>
+                </section>
+
+                <section id="alerts-panel" class="tab-panel" data-panel="alerts">
+                    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h3 class="section-title">แจ้งเตือนล่าสุด</h3>
+                            <p id="alertsSubhead" class="muted mt-1 text-sm">รายการเหตุที่ยังต้องประสานทีม</p>
+                        </div>
+                        <button class="action-button action-primary">
+                            <i data-lucide="send" class="h-4 w-4"></i>
+                            ส่งทีมภาคสนาม
+                        </button>
+                    </div>
+                    <div id="alertsContainer" class="grid gap-4"></div>
+                </section>
+
+                <section id="reports-panel" class="tab-panel" data-panel="reports">
+                    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h3 class="section-title">รายงานจากประชาชน</h3>
+                            <p id="reportsSubhead" class="muted mt-1 text-sm">ตรวจสอบ ยืนยัน และให้คะแนนอาสาสมัคร</p>
+                        </div>
+                        <button class="action-button">
+                            <i data-lucide="filter" class="h-4 w-4"></i>
+                            เฉพาะรอยืนยัน
+                        </button>
+                    </div>
+                    <div id="reportsContainer" class="grid gap-4"></div>
+                </section>
+
+                <section id="cases-panel" class="tab-panel" data-panel="cases">
+                    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h3 class="section-title">เคสที่กำลังดำเนิน</h3>
+                            <p id="casesSubhead" class="muted mt-1 text-sm">ติดตามสถานะฟื้นฟูและแผนส่งต่อ</p>
+                        </div>
+                        <button class="action-button">
+                            <i data-lucide="plus" class="h-4 w-4"></i>
+                            เพิ่มเคส
+                        </button>
+                    </div>
+                    <div id="casesContainer" class="grid gap-4"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const statusMeta = {
+            critical: { label: "ฉุกเฉิน", icon: "siren", color: "#dc2626", badge: "badge-critical" },
+            urgent: { label: "เร่งด่วน", icon: "alert-triangle", color: "#ea580c", badge: "badge-urgent" },
+            normal: { label: "ติดตาม", icon: "activity", color: "#2563eb", badge: "badge-normal" },
+            completed: { label: "แล้วเสร็จ", icon: "check-circle-2", color: "#16a34a", badge: "badge-completed" }
+        };
+
+        const districts = [
+            { id: "all", name: "ทั้งหมด", short: "ทั้งหมด" },
+            { id: "din-daeng", name: "ดินแดง", short: "ดินแดง", lat: 13.7707, lng: 100.5527, risk: 92, teams: 3, beds: 8, response: "12 นาที", counts: { critical: 2, urgent: 1, normal: 1, completed: 5 } },
+            { id: "ratchathewi", name: "ราชเทวี", short: "ราชเทวี", lat: 13.7589, lng: 100.5369, risk: 78, teams: 2, beds: 5, response: "15 นาที", counts: { critical: 0, urgent: 2, normal: 1, completed: 4 } },
+            { id: "pathum-wan", name: "ปทุมวัน", short: "ปทุมวัน", lat: 13.7444, lng: 100.5419, risk: 66, teams: 2, beds: 6, response: "18 นาที", counts: { critical: 0, urgent: 1, normal: 2, completed: 6 } },
+            { id: "phra-nakhon", name: "พระนคร", short: "พระนคร", lat: 13.7566, lng: 100.5018, risk: 88, teams: 3, beds: 4, response: "14 นาที", counts: { critical: 1, urgent: 2, normal: 1, completed: 3 } },
+            { id: "huai-khwang", name: "ห้วยขวาง", short: "ห้วยขวาง", lat: 13.7797, lng: 100.5737, risk: 57, teams: 1, beds: 7, response: "21 นาที", counts: { critical: 0, urgent: 1, normal: 2, completed: 7 } },
+            { id: "watthana", name: "วัฒนา", short: "วัฒนา", lat: 13.7246, lng: 100.5775, risk: 61, teams: 2, beds: 5, response: "19 นาที", counts: { critical: 0, urgent: 1, normal: 3, completed: 8 } },
+            { id: "bang-rak", name: "บางรัก", short: "บางรัก", lat: 13.7285, lng: 100.5230, risk: 73, teams: 2, beds: 4, response: "16 นาที", counts: { critical: 1, urgent: 1, normal: 2, completed: 6 } },
+            { id: "sathon", name: "สาทร", short: "สาทร", lat: 13.7085, lng: 100.5262, risk: 70, teams: 2, beds: 6, response: "17 นาที", counts: { critical: 0, urgent: 2, normal: 2, completed: 5 } },
+            { id: "bang-khae", name: "บางแค", short: "บางแค", lat: 13.6962, lng: 100.4098, risk: 45, teams: 1, beds: 9, response: "25 นาที", counts: { critical: 0, urgent: 0, normal: 3, completed: 9 } },
+            { id: "taling-chan", name: "ตลิ่งชัน", short: "ตลิ่งชัน", lat: 13.7768, lng: 100.4567, risk: 52, teams: 1, beds: 7, response: "24 นาที", counts: { critical: 0, urgent: 1, normal: 2, completed: 8 } }
+        ];
+
+        const alerts = [
+            { id: "A-001", district: "din-daeng", status: "critical", title: "ผู้สูงอายุล้มบริเวณหน้าอาคาร", description: "ชายอายุประมาณ 78 ปี นอนราบต่อเนื่อง มีผู้แจ้งว่าเริ่มตอบสนองช้า", time: "5 นาที", risk: 92, address: "ถนนพระราม 9 ดินแดง", owner: "ทีมแพทย์เคลื่อนที่ 1" },
+            { id: "A-002", district: "ratchathewi", status: "urgent", title: "บุคคลต้องเฝ้าระวังใกล้สถานีรถไฟฟ้า", description: "มีอาการสับสน เดินวนซ้ำ และปฏิเสธการช่วยเหลือเบื้องต้น", time: "15 นาที", risk: 78, address: "สถานีรถไฟฟ้าราชเทวี", owner: "ทีมประสานพื้นที่ 2" },
+            { id: "A-003", district: "pathum-wan", status: "urgent", title: "กลุ่มคนไร้บ้านในซอยแคบช่วงกลางคืน", description: "พบ 3 คนรวมตัวบริเวณทางเดินแคบ ต้องประเมินความปลอดภัย", time: "32 นาที", risk: 65, address: "ซอยจุฬาฯ 12 ปทุมวัน", owner: "ทีมอาสาเขตกลาง" },
+            { id: "A-004", district: "din-daeng", status: "normal", title: "ติดตามผู้พักพิงหลังส่งเข้า Micro Shelter", description: "บุคคลอยู่ในศูนย์พักพิงชั่วคราว รอประเมินสุขภาพรอบถัดไป", time: "1 ชั่วโมง", risk: 35, address: "ศูนย์พักพิงดินแดง", owner: "ทีม Case Manager" },
+            { id: "A-005", district: "phra-nakhon", status: "critical", title: "นอนกลางแจ้งต่อเนื่องเกิน 20 ชั่วโมง", description: "พบภาวะเสี่ยงขาดน้ำและแผลกดทับ ต้องส่งทีมตรวจทันที", time: "2 ชั่วโมง", risk: 88, address: "ถนนมหาราช พระนคร", owner: "ทีมแพทย์เคลื่อนที่ 3" },
+            { id: "A-006", district: "bang-rak", status: "urgent", title: "อาคารร้างมีการรวมตัวตอนกลางคืน", description: "มีรายงานความเสี่ยงด้านความปลอดภัยและการใช้สารเสพติด", time: "2 ชั่วโมง", risk: 72, address: "ซอยเจริญกรุง 42 บางรัก", owner: "ทีมคุ้มครอง 1" },
+            { id: "A-007", district: "sathon", status: "normal", title: "ติดตามผู้สูงอายุหลังรับน้ำและอาหาร", description: "อาการทรงตัว รอนัดเข้าสู่ระบบบัตรประจำตัวดิจิทัล", time: "3 ชั่วโมง", risk: 44, address: "สวนสาธารณะสาทร", owner: "ทีมสวัสดิการ" }
+        ];
+
+        const reports = [
+            { id: "R-101", district: "huai-khwang", status: "completed", reporter: "สมชาย ไทยดี", avatar: "ส", title: "เด็กชายอายุประมาณ 12-13 ปี", description: "นอนอยู่ใต้สะพาน ถือถุงพลาสติกและดูอ่อนเพลีย", time: "3 นาที", address: "สะพานข้ามคลอง ห้วยขวาง", verified: true, reward: 10, risk: 54 },
+            { id: "R-102", district: "watthana", status: "completed", reporter: "อรษา จันทร์ทอง", avatar: "อ", title: "ผู้หญิงวัยกลางคนอยู่เพียงลำพัง", description: "นั่งอยู่หน้าสถานีรถไฟ มีอาการหวาดระแวง", time: "1 ชั่วโมง", address: "สถานี BTS พร้อมพงษ์ วัฒนา", verified: true, reward: 15, risk: 61 },
+            { id: "R-103", district: "bang-rak", status: "normal", reporter: "วิชัย สิริมหาราช", avatar: "ว", title: "กลุ่มวัยรุ่นพักในอาคารร้าง", description: "ผู้แจ้งขอให้ตรวจสอบความปลอดภัยในพื้นที่", time: "2 ชั่วโมง", address: "อาคารร้าง บางรัก", verified: false, reward: null, risk: 70 },
+            { id: "R-104", district: "sathon", status: "completed", reporter: "ประภา กำแพง", avatar: "ป", title: "ชายสูงอายุนอนกลางแดด", description: "มีภาวะอ่อนเพลียและเสี่ยงขาดน้ำ", time: "3 ชั่วโมง", address: "ทางเท้าถนนสาทร", verified: true, reward: 20, risk: 68 },
+            { id: "R-105", district: "taling-chan", status: "urgent", reporter: "ธนา อารีย์", avatar: "ธ", title: "ครอบครัวพักริมทาง", description: "มีเด็กเล็ก 1 คน ต้องประเมินสวัสดิภาพ", time: "4 ชั่วโมง", address: "ถนนราชพฤกษ์ ตลิ่งชัน", verified: false, reward: null, risk: 58 }
+        ];
+
+        const cases = [
+            { id: "HML-2030-001", district: "din-daeng", status: "urgent", person: "นายสมชาย ใจดี", phase: "Recovery Phase", started: "15 ม.ค. 2567", progress: 68, risk: 64, owner: "Case Manager: นลิน", next: "ประเมินความพร้อมด้านอาชีพ", done: ["ตรวจร่างกาย", "กำหนดแผนรักษา", "ลงทะเบียน Digital ID"] },
+            { id: "HML-2030-002", district: "ratchathewi", status: "normal", person: "นางมุกดา สดใส", phase: "Stabilization Phase", started: "20 ม.ค. 2567", progress: 42, risk: 47, owner: "Case Manager: ภาคิน", next: "เริ่มให้คำปรึกษาทางจิตวิทยา", done: ["จัดหาที่นอนปลอดภัย", "ตรวจโรคประจำตัว"] },
+            { id: "HML-2030-003", district: "phra-nakhon", status: "critical", person: "ชายไม่ทราบชื่อ", phase: "Intake Phase", started: "12 มิ.ย. 2569", progress: 18, risk: 86, owner: "Case Manager: อรัญ", next: "ยืนยันตัวตนและส่งตรวจฉุกเฉิน", done: ["รับเข้าศูนย์พักพิง", "คัดกรองความเสี่ยงเบื้องต้น"] },
+            { id: "HML-2030-004", district: "watthana", status: "completed", person: "นางสาวอรทัย แสงดี", phase: "Reintegration Phase", started: "3 ธ.ค. 2566", progress: 100, risk: 22, owner: "Case Manager: มินตรา", next: "ติดตามหลังกลับสู่ชุมชน", done: ["ฝึกอาชีพ", "เชื่อมต่อครอบครัว", "จัดหาที่พักระยะยาว"] }
+        ];
+
+        const appState = {
+            selectedDistrict: "all",
+            activeStatuses: new Set(["critical", "urgent", "normal", "completed"]),
+            activeTab: "overview",
+            mapReady: false,
+            map: null,
+            markers: new Map(),
+            chart: null
+        };
+
+        const districtById = new Map(districts.map((district) => [district.id, district]));
+        const allItems = () => [...alerts, ...reports, ...cases];
+
+        function getFilteredItems(items) {
+            return items.filter((item) => {
+                const districtMatch = appState.selectedDistrict === "all" || item.district === appState.selectedDistrict;
+                const statusMatch = appState.activeStatuses.has(item.status);
+                return districtMatch && statusMatch;
+            });
+        }
+
+        function getStatusCounts(items) {
+            return Object.keys(statusMeta).reduce((counts, status) => {
+                counts[status] = items.filter((item) => item.status === status).length;
+                return counts;
+            }, {});
+        }
+
+        function getRiskClass(risk) {
+            if (risk >= 75) return "critical";
+            if (risk >= 45) return "urgent";
+            return "normal";
+        }
+
+        function getMarkerColor(risk) {
+            if (risk >= 75) return "#dc2626";
+            if (risk >= 45) return "#f59e0b";
+            return "#16a34a";
+        }
+
+        function makeBadge(status, labelOverride) {
+            const meta = statusMeta[status] || statusMeta.normal;
+            return `<span class="badge ${meta.badge}">${labelOverride || meta.label}</span>`;
+        }
+
+        function emptyState(message) {
+            return `
+                <div class="empty-state">
+                    <div>
+                        <div class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-slate-200">
+                            <i data-lucide="inbox" class="h-5 w-5"></i>
+                        </div>
+                        <p class="font-black">${message}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDistrictFilters() {
+            const container = document.getElementById("districtFilters");
+            container.innerHTML = districts.map((district) => {
+                const count = district.id === "all"
+                    ? allItems().filter((item) => appState.activeStatuses.has(item.status)).length
+                    : allItems().filter((item) => item.district === district.id && appState.activeStatuses.has(item.status)).length;
+                return `
+                    <button class="district-button ${appState.selectedDistrict === district.id ? "active" : ""}" data-district="${district.id}">
+                        <span>${district.name}</span>
+                        <span class="badge badge-muted">${count}</span>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function renderStatusFilters() {
+            const container = document.getElementById("statusFilters");
+            container.innerHTML = Object.entries(statusMeta).map(([status, meta]) => {
+                const count = allItems().filter((item) => {
+                    const districtMatch = appState.selectedDistrict === "all" || item.district === appState.selectedDistrict;
+                    return item.status === status && districtMatch;
+                }).length;
+                return `
+                    <button class="status-button ${appState.activeStatuses.has(status) ? "active" : ""}" data-status="${status}">
+                        <i data-lucide="${meta.icon}" class="h-4 w-4" style="color:${meta.color}"></i>
+                        <span class="flex-1">${meta.label}</span>
+                        <span class="badge badge-muted">${count}</span>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function renderMetrics() {
+            const filtered = getFilteredItems(allItems());
+            const counts = getStatusCounts(filtered);
+            const totalRisk = filtered.reduce((sum, item) => sum + item.risk, 0);
+            const averageRisk = filtered.length ? Math.round(totalRisk / filtered.length) : 0;
+            const districtScope = appState.selectedDistrict === "all" ? districts.length - 1 : 1;
+            const metrics = [
+                { label: "ฉุกเฉิน", value: counts.critical, icon: "siren", tone: "#dc2626", bg: "#fee2e2" },
+                { label: "เร่งด่วน", value: counts.urgent, icon: "alert-triangle", tone: "#ea580c", bg: "#ffedd5" },
+                { label: "ติดตาม", value: counts.normal, icon: "activity", tone: "#2563eb", bg: "#dbeafe" },
+                { label: "คะแนนเสี่ยงเฉลี่ย", value: averageRisk, icon: "gauge", tone: "#0f766e", bg: "#ccfbf1", suffix: "/100" }
+            ];
+
+            document.getElementById("metricGrid").innerHTML = metrics.map((metric) => `
+                <article class="metric-card">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-sm font-black text-slate-500">${metric.label}</p>
+                            <div class="mt-4 flex items-end gap-1">
+                                <span class="metric-value" style="color:${metric.tone}">${metric.value}</span>
+                                ${metric.suffix ? `<span class="pb-1 text-sm font-black text-slate-500">${metric.suffix}</span>` : ""}
+                            </div>
+                        </div>
+                        <div class="metric-icon" style="background:${metric.bg}; color:${metric.tone}">
+                            <i data-lucide="${metric.icon}" class="h-5 w-5"></i>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-sm text-slate-500">จาก ${filtered.length} รายการใน ${districtScope} พื้นที่</p>
+                </article>
+            `).join("");
+        }
+
+        function renderRiskRanking() {
+            const ranked = districts
+                .filter((district) => district.id !== "all")
+                .filter((district) => appState.selectedDistrict === "all" || district.id === appState.selectedDistrict)
+                .map((district) => {
+                    const related = getFilteredItems(allItems()).filter((item) => item.district === district.id);
+                    const openCount = related.filter((item) => item.status !== "completed").length;
+                    return { ...district, related, openCount };
+                })
+                .sort((a, b) => b.risk - a.risk);
+
+            document.getElementById("activeAreaCount").textContent = `${ranked.length} พื้นที่`;
+            document.getElementById("riskRanking").innerHTML = ranked.length ? ranked.slice(0, 6).map((district) => `
+                <button class="w-full rounded-lg border border-slate-200 bg-white p-3 text-left hover:border-slate-400" data-district-jump="${district.id}">
+                    <div class="risk-row">
+                        <span class="font-black text-slate-800">${district.name}</span>
+                        <div class="risk-bar">
+                            <div class="risk-fill" style="width:${district.risk}%"></div>
+                        </div>
+                        <span class="text-right text-sm font-black text-slate-600">${district.risk}</span>
+                    </div>
+                    <div class="mt-2 flex flex-wrap gap-2 text-xs font-bold text-slate-500">
+                        <span>${district.openCount} เคสเปิด</span>
+                        <span>${district.teams} ทีม</span>
+                        <span>${district.response}</span>
+                    </div>
+                </button>
+            `).join("") : emptyState("ไม่พบพื้นที่ตามตัวกรอง");
+        }
+
+        function renderChart() {
+            const canvas = document.getElementById("statusChart");
+            if (!window.Chart || !canvas) {
+                return;
+            }
+            const filtered = getFilteredItems(allItems());
+            const counts = getStatusCounts(filtered);
+            const data = Object.keys(statusMeta).map((status) => counts[status]);
+            document.getElementById("chartTotalLabel").textContent = `${filtered.length} รายการ`;
+
+            if (!appState.chart) {
+                appState.chart = new Chart(canvas, {
+                    type: "doughnut",
+                    data: {
+                        labels: Object.values(statusMeta).map((meta) => meta.label),
+                        datasets: [{
+                            data,
+                            backgroundColor: Object.values(statusMeta).map((meta) => meta.color),
+                            borderColor: "#ffffff",
+                            borderWidth: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "64%",
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: {
+                                    usePointStyle: true,
+                                    boxWidth: 8,
+                                    color: "#475569",
+                                    font: { family: "Noto Sans Thai, Segoe UI, sans-serif", size: 12, weight: "bold" },
+                                    padding: 16
+                                }
+                            }
+                        }
+                    }
+                });
+            } else {
+                appState.chart.data.datasets[0].data = data;
+                appState.chart.update();
+            }
+        }
+
+        function renderUrgentSnapshot() {
+            const urgentItems = getFilteredItems(alerts)
+                .filter((item) => item.status === "critical" || item.status === "urgent")
+                .sort((a, b) => b.risk - a.risk)
+                .slice(0, 3);
+            document.getElementById("urgentSnapshot").innerHTML = urgentItems.length ? urgentItems.map((item) => `
+                <article class="list-card ${item.status}">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${makeBadge(item.status)}
+                                <span class="badge badge-muted">Risk ${item.risk}</span>
+                            </div>
+                            <h4 class="mt-2 font-black text-slate-900">${item.title}</h4>
+                            <p class="mt-1 text-sm text-slate-500">${districtById.get(item.district).name} | ${item.time}</p>
+                        </div>
+                        <button class="action-button" data-tab-jump="alerts">
+                            <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                            เปิด
+                        </button>
+                    </div>
+                </article>
+            `).join("") : emptyState("ไม่มีงานด่วนในตัวกรองนี้");
+        }
+
+        function renderAlerts() {
+            const filtered = getFilteredItems(alerts).sort((a, b) => b.risk - a.risk);
+            document.getElementById("alertsSubhead").textContent = `${filtered.length} รายการตามตัวกรองปัจจุบัน`;
+            document.getElementById("alertsContainer").innerHTML = filtered.length ? filtered.map((alert) => `
+                <article class="list-card ${alert.status}">
+                    <div class="grid gap-4 lg:grid-cols-[1fr_auto]">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${makeBadge(alert.status)}
+                                <span class="badge badge-muted">Risk ${alert.risk}/100</span>
+                                <span class="badge badge-muted">${alert.id}</span>
+                            </div>
+                            <h4 class="mt-3 text-lg font-black text-slate-900">${alert.title}</h4>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">${alert.description}</p>
+                            <div class="mt-3 flex flex-wrap gap-3 text-sm font-bold text-slate-500">
+                                <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="h-4 w-4"></i>${alert.address}</span>
+                                <span class="inline-flex items-center gap-1"><i data-lucide="clock" class="h-4 w-4"></i>${alert.time}</span>
+                                <span class="inline-flex items-center gap-1"><i data-lucide="users" class="h-4 w-4"></i>${alert.owner}</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 lg:flex-col">
+                            <button class="action-button action-primary">
+                                <i data-lucide="send" class="h-4 w-4"></i>
+                                ส่งทีม
+                            </button>
+                            <button class="action-button" data-district-jump="${alert.district}">
+                                <i data-lucide="map-pin" class="h-4 w-4"></i>
+                                ดูพื้นที่
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `).join("") : emptyState("ไม่มีแจ้งเตือนตามตัวกรองนี้");
+        }
+
+        function renderReports() {
+            const filtered = getFilteredItems(reports).sort((a, b) => b.risk - a.risk);
+            document.getElementById("reportsSubhead").textContent = `${filtered.length} รายงานตามตัวกรองปัจจุบัน`;
+            document.getElementById("reportsContainer").innerHTML = filtered.length ? filtered.map((report) => `
+                <article class="list-card ${report.status}">
+                    <div class="grid gap-4 lg:grid-cols-[1fr_auto]">
+                        <div>
+                            <div class="flex items-start gap-3">
+                                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-teal-100 font-black text-teal-900">${report.avatar}</div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="font-black text-slate-900">${report.reporter}</p>
+                                        ${report.verified ? makeBadge("completed", "ยืนยันแล้ว") : makeBadge("normal", "รอตรวจสอบ")}
+                                        <span class="badge badge-muted">${report.id}</span>
+                                    </div>
+                                    <p class="mt-1 text-sm text-slate-500">${report.time} | ${districtById.get(report.district).name}</p>
+                                </div>
+                            </div>
+                            <h4 class="mt-3 text-lg font-black text-slate-900">${report.title}</h4>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">${report.description}</p>
+                            <p class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-slate-500">
+                                <i data-lucide="map-pin" class="h-4 w-4"></i>${report.address}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 lg:flex-col lg:items-end">
+                            ${report.verified ? `
+                                <span class="badge badge-completed">+${report.reward} Points</span>
+                            ` : `
+                                <button class="action-button action-primary">
+                                    <i data-lucide="badge-check" class="h-4 w-4"></i>
+                                    ยืนยัน
+                                </button>
+                            `}
+                            <button class="action-button" data-district-jump="${report.district}">
+                                <i data-lucide="map-pin" class="h-4 w-4"></i>
+                                ดูพื้นที่
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `).join("") : emptyState("ไม่มีรายงานตามตัวกรองนี้");
+        }
+
+        function renderCases() {
+            const filtered = getFilteredItems(cases).sort((a, b) => b.risk - a.risk);
+            document.getElementById("casesSubhead").textContent = `${filtered.length} เคสตามตัวกรองปัจจุบัน`;
+            document.getElementById("casesContainer").innerHTML = filtered.length ? filtered.map((item) => `
+                <article class="list-card ${item.status}">
+                    <div class="grid gap-4 lg:grid-cols-[1fr_260px]">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${makeBadge(item.status)}
+                                <span class="badge badge-muted">${item.id}</span>
+                                <span class="badge badge-muted">${districtById.get(item.district).name}</span>
+                            </div>
+                            <h4 class="mt-3 text-lg font-black text-slate-900">${item.person}</h4>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">${item.phase} | เริ่มดูแล ${item.started} | ${item.owner}</p>
+                            <div class="mt-4">
+                                <div class="mb-2 flex items-center justify-between text-sm font-black text-slate-600">
+                                    <span>ความคืบหน้า</span>
+                                    <span>${item.progress}%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill" style="width:${item.progress}%"></div>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                ${item.done.map((step) => `<span class="badge badge-muted">${step}</span>`).join("")}
+                            </div>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 p-4">
+                            <p class="text-sm font-black text-slate-500">ขั้นถัดไป</p>
+                            <p class="mt-2 font-black leading-6 text-slate-900">${item.next}</p>
+                            <div class="mt-4 flex flex-col gap-2">
+                                <button class="action-button action-primary">
+                                    <i data-lucide="file-check-2" class="h-4 w-4"></i>
+                                    ดูรายละเอียด
+                                </button>
+                                <button class="action-button" data-district-jump="${item.district}">
+                                    <i data-lucide="map-pin" class="h-4 w-4"></i>
+                                    ดูพื้นที่
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            `).join("") : emptyState("ไม่มีเคสตามตัวกรองนี้");
+        }
+
+        function renderSelectedDistrict() {
+            const district = districtById.get(appState.selectedDistrict) || districtById.get("all");
+            const selectedItems = getFilteredItems(allItems());
+            const scopeItems = appState.selectedDistrict === "all"
+                ? selectedItems
+                : selectedItems.filter((item) => item.district === appState.selectedDistrict);
+            const counts = getStatusCounts(scopeItems);
+            const averageRisk = scopeItems.length ? Math.round(scopeItems.reduce((sum, item) => sum + item.risk, 0) / scopeItems.length) : 0;
+
+            document.getElementById("selectedDistrictName").textContent = district.name === "ทั้งหมด" ? "กรุงเทพมหานคร" : district.name;
+            document.getElementById("selectedDistrictMeta").textContent = district.id === "all"
+                ? "ภาพรวมจุดประสานงานในกรุงเทพฯ"
+                : `${district.teams} ทีม | เตียงว่าง ${district.beds} | ตอบสนองเฉลี่ย ${district.response}`;
+            document.getElementById("selectedRiskBadge").className = `badge ${district.id === "all" ? "badge-muted" : statusMeta[getRiskClass(district.risk)].badge}`;
+            document.getElementById("selectedRiskBadge").textContent = district.id === "all" ? "ภาพรวม" : `Risk ${district.risk}`;
+            document.getElementById("selectedDistrictStats").innerHTML = `
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-lg border border-slate-200 p-3">
+                        <p class="text-xs font-black text-slate-500">รายการทั้งหมด</p>
+                        <p class="mt-1 text-2xl font-black text-slate-900">${scopeItems.length}</p>
+                    </div>
+                    <div class="rounded-lg border border-slate-200 p-3">
+                        <p class="text-xs font-black text-slate-500">เสี่ยงเฉลี่ย</p>
+                        <p class="mt-1 text-2xl font-black text-slate-900">${averageRisk}</p>
+                    </div>
+                </div>
+                <div class="grid gap-2">
+                    ${Object.entries(statusMeta).map(([status, meta]) => `
+                        <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm font-bold">
+                            <span class="inline-flex items-center gap-2"><span class="legend-dot" style="background:${meta.color}"></span>${meta.label}</span>
+                            <span>${counts[status]}</span>
+                        </div>
+                    `).join("")}
+                </div>
+            `;
+
+            const nearby = getFilteredItems(alerts)
+                .filter((item) => appState.selectedDistrict === "all" || item.district === appState.selectedDistrict)
+                .sort((a, b) => b.risk - a.risk)
+                .slice(0, 3);
+            document.getElementById("nearbyAlerts").innerHTML = nearby.length ? nearby.map((alert) => `
+                <button class="w-full rounded-lg border border-slate-200 bg-white p-3 text-left hover:border-slate-400" data-tab-jump="alerts">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-black text-slate-900">${alert.title}</span>
+                        <span class="text-sm font-black text-slate-500">${alert.risk}</span>
+                    </div>
+                    <p class="mt-1 text-sm text-slate-500">${districtById.get(alert.district).name} | ${alert.time}</p>
+                </button>
+            `).join("") : emptyState("ไม่มีเหตุใกล้พื้นที่");
+        }
+
+        function initMap() {
+            const mapElement = document.getElementById("thailandMap");
+            const fallback = document.getElementById("mapFallback");
+            if (!window.L || !mapElement) {
+                mapElement.style.display = "none";
+                fallback.style.display = "grid";
+                return;
+            }
+
+            appState.map = L.map("thailandMap", {
+                zoomControl: true,
+                scrollWheelZoom: true
+            }).setView([15.2, 101.0], 6);
+
+            const tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }).addTo(appState.map);
+
+            tileLayer.on("tileerror", () => {
+                mapElement.style.display = "none";
+                fallback.style.display = "grid";
+            });
+
+            districts.filter((district) => district.id !== "all").forEach((district) => {
+                const marker = L.circleMarker([district.lat, district.lng], {
+                    radius: 9,
+                    weight: 3,
+                    color: "#ffffff",
+                    opacity: 1,
+                    fillColor: getMarkerColor(district.risk),
+                    fillOpacity: 0.95
+                }).addTo(appState.map);
+
+                marker.bindTooltip(`${district.name} | Risk ${district.risk}`, { direction: "top", offset: [0, -6] });
+                marker.on("click", () => {
+                    setDistrict(district.id);
+                    switchTab("map");
+                    appState.map.setView([district.lat, district.lng], 13);
+                });
+                appState.markers.set(district.id, marker);
+            });
+
+            appState.mapReady = true;
+            updateMarkers();
+        }
+
+        function updateMarkers() {
+            if (!appState.mapReady) return;
+            appState.markers.forEach((marker, districtId) => {
+                const district = districtById.get(districtId);
+                const relatedCount = allItems().filter((item) => item.district === districtId && appState.activeStatuses.has(item.status)).length;
+                const selected = appState.selectedDistrict === districtId;
+                const inactive = appState.selectedDistrict !== "all" && !selected;
+                marker.setStyle({
+                    radius: selected ? 13 : 9,
+                    weight: selected ? 5 : 3,
+                    color: selected ? "#0f172a" : "#ffffff",
+                    fillColor: getMarkerColor(district.risk),
+                    fillOpacity: relatedCount === 0 ? 0.25 : inactive ? 0.45 : 0.95,
+                    opacity: relatedCount === 0 ? 0.45 : 1
+                });
+            });
+        }
+
+        function setDistrict(districtId) {
+            appState.selectedDistrict = districtById.has(districtId) ? districtId : "all";
+            renderAll();
+        }
+
+        function setStatuses(status) {
+            if (!statusMeta[status]) return;
+            if (appState.activeStatuses.has(status) && appState.activeStatuses.size > 1) {
+                appState.activeStatuses.delete(status);
+            } else {
+                appState.activeStatuses.add(status);
+            }
+            renderAll();
+        }
+
+        function resetFilters() {
+            appState.selectedDistrict = "all";
+            appState.activeStatuses = new Set(["critical", "urgent", "normal", "completed"]);
+            renderAll();
+        }
+
+        function switchTab(tabName) {
+            appState.activeTab = tabName;
+            document.querySelectorAll(".main-tab").forEach((button) => {
+                button.classList.toggle("active", button.dataset.tab === tabName);
+            });
+            document.querySelectorAll(".tab-panel").forEach((panel) => {
+                panel.classList.toggle("active", panel.dataset.panel === tabName);
+            });
+            if (tabName === "map" && appState.mapReady) {
+                setTimeout(() => appState.map.invalidateSize(), 60);
+            }
+        }
+
+        function updateContextLine() {
+            const district = districtById.get(appState.selectedDistrict) || districtById.get("all");
+            const districtText = district.id === "all" ? "ภาพรวมกรุงเทพมหานคร" : `เขต${district.name}`;
+            const activeStatusText = Object.keys(statusMeta)
+                .filter((status) => appState.activeStatuses.has(status))
+                .map((status) => statusMeta[status].label)
+                .join(", ");
+            document.getElementById("contextLine").textContent = `${districtText} | ${activeStatusText || "ไม่มีสถานะ"} | อัปเดตล่าสุด 12 มิ.ย. 2026 20:30 น.`;
+            document.getElementById("districtFilterLabel").textContent = district.name;
+            document.getElementById("systemNote").textContent = district.id === "all"
+                ? "พร้อมประสานทีมภาคสนามในทุกพื้นที่ของกรุงเทพฯ"
+                : `พร้อมประสานทีมภาคสนามเขต${district.name}`;
+        }
+
+        function renderAll() {
+            renderDistrictFilters();
+            renderStatusFilters();
+            renderMetrics();
+            renderRiskRanking();
+            renderChart();
+            renderUrgentSnapshot();
+            renderAlerts();
+            renderReports();
+            renderCases();
+            renderSelectedDistrict();
+            updateMarkers();
+            updateContextLine();
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }
+
+        document.addEventListener("click", (event) => {
+            const tabButton = event.target.closest("[data-tab]");
+            if (tabButton) {
+                switchTab(tabButton.dataset.tab);
+                return;
+            }
+
+            const jumpButton = event.target.closest("[data-tab-jump]");
+            if (jumpButton) {
+                switchTab(jumpButton.dataset.tabJump);
+                return;
+            }
+
+            const districtButton = event.target.closest("[data-district]");
+            if (districtButton) {
+                setDistrict(districtButton.dataset.district);
+                return;
+            }
+
+            const districtJump = event.target.closest("[data-district-jump]");
+            if (districtJump) {
+                setDistrict(districtJump.dataset.districtJump);
+                switchTab("map");
+                const district = districtById.get(districtJump.dataset.districtJump);
+                if (district && appState.mapReady) {
+                    appState.map.setView([district.lat, district.lng], 13);
+                }
+                return;
+            }
+
+            const statusButton = event.target.closest("[data-status]");
+            if (statusButton) {
+                setStatuses(statusButton.dataset.status);
+                return;
+            }
+
+            const mapViewButton = event.target.closest("[data-map-view]");
+            if (mapViewButton && appState.mapReady) {
+                if (mapViewButton.dataset.mapView === "thailand") {
+                    appState.map.setView([15.2, 101.0], 6);
+                } else {
+                    appState.map.setView([13.7563, 100.5018], 11);
+                }
+                return;
+            }
+        });
+
+        document.getElementById("resetFiltersButton").addEventListener("click", resetFilters);
+
+        document.addEventListener("DOMContentLoaded", () => {
+            renderAll();
+            initMap();
+        });
+    </script>
+</body>
+</html>
